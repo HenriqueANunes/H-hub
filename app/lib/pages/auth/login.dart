@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import 'package:my_platform/services/api_client.dart';
@@ -63,6 +65,11 @@ class _LoginPageState extends State<LoginPage> {
           _password.text,
           _invite.text.trim(),
         );
+        // A conta existe e o convite foi gasto: se o login abaixo falhar, tentar
+        // de novo tem que ser só entrar, não cadastrar outra vez.
+        if (mounted) {
+          setState(() => _isRegistering = false);
+        }
       }
       // Cadastro não devolve token, então entra logo em seguida.
       await AuthService.instance.login(_email.text.trim(), _password.text);
@@ -150,10 +157,19 @@ class _LoginPageState extends State<LoginPage> {
                       labelText: 'Senha',
                       border: OutlineInputBorder(),
                     ),
-                    // A API exige 8; validar aqui evita uma ida ao servidor.
-                    validator: (value) => value == null || value.length < 8
-                        ? 'A senha precisa ter ao menos 8 caracteres'
-                        : null,
+                    // A API exige de 8 caracteres a 72 bytes (limite do bcrypt);
+                    // validar aqui evita uma ida ao servidor. O teto só vale no
+                    // cadastro: no login, senha errada é senha errada.
+                    validator: (value) {
+                      if (value == null || value.length < 8) {
+                        return 'A senha precisa ter ao menos 8 caracteres';
+                      }
+                      if (_isRegistering && utf8.encode(value).length > 72) {
+                        return 'A senha pode ter no máximo 72 bytes '
+                            '(uns 72 caracteres sem acento)';
+                      }
+                      return null;
+                    },
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 20.0),

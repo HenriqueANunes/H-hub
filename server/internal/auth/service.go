@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"hhub/internal/invites"
@@ -42,7 +43,10 @@ func (s *Service) Login(ctx context.Context, email, password string) (string, ti
 	user, err := s.repo.GetByEmail(ctx, normalizeEmail(email))
 	if err != nil {
 		if errors.Is(err, ErrUserNotFound) {
-			// Mesmo erro do password errado: não revela se o email existe.
+			// Mesmo erro do password errado: não revela se o email existe. E o
+			// mesmo tempo também — sem esse bcrypt de mentira, a resposta rápida
+			// entregaria que não há conta com esse e-mail.
+			_ = bcrypt.CompareHashAndPassword(dummyHash(), []byte(password))
 			return "", time.Time{}, ErrInvalidCredentials
 		}
 		return "", time.Time{}, err
@@ -62,6 +66,17 @@ func (s *Service) GetByID(ctx context.Context, id int64) (User, error) {
 func (s *Service) ParseToken(raw string) (int64, error) {
 	return s.tokens.Parse(raw)
 }
+
+// dummyHash é um hash bcrypt qualquer, no mesmo custo dos de verdade, que o Login
+// compara quando o e-mail não existe. Calculado na primeira vez que precisar, pra
+// não atrasar o startup.
+var dummyHash = sync.OnceValue(func() []byte {
+	hash, err := bcrypt.GenerateFromPassword([]byte("hhub-dummy-password"), bcrypt.DefaultCost)
+	if err != nil {
+		panic(fmt.Sprintf("dummy bcrypt hash: %v", err))
+	}
+	return hash
+})
 
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))

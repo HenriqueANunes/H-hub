@@ -114,8 +114,8 @@ func (r *Repository) List(ctx context.Context, userID int64, activeAt *time.Time
 
 // activeOn diz se a despesa vale no dia de at: começa até esse dia e termina
 // nele ou depois; data nula é vigência aberta daquele lado. Vale o dia do
-// calendário de at no fuso dele — igual ao `$2::date` do SQL de antes (o
-// container roda em UTC).
+// calendário de at no fuso dele — por isso o Service passa localNow(), no
+// horário de Brasília, e não o time.Now() do container (UTC).
 func activeOn(e Expense, at time.Time) bool {
 	day := time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.UTC)
 	if e.DateStart != nil && e.DateStart.After(day) {

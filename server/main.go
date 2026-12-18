@@ -91,6 +91,29 @@ func main() {
 
 	mux.Handle("/", authService.Middleware(protected))
 
+	// Timeouts explícitos: o http.ListenAndServe puro espera para sempre um cliente
+	// que manda o header devagar (slowloris). O nginx já protege o caminho público,
+	// mas a porta do Tailscale chega aqui direto.
+	srv := &http.Server{
+		Addr:              ":8080",
+		Handler:           limitBody(mux),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
 	log.Println("listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	log.Fatal(srv.ListenAndServe())
+}
+
+// Maior corpo de request aceito. O maior JSON legítimo (uma despesa, um cadastro)
+// não chega a 1 KB; isso impede que alguém mande megabytes pro json.Decoder.
+const maxBodyBytes = 64 << 10 // 64 KiB
+
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		next.ServeHTTP(w, r)
+	})
 }

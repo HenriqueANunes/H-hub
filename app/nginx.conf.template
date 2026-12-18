@@ -33,6 +33,14 @@ server {
     }
 
     add_header Strict-Transport-Security $hsts always;
+    # Ninguém embute o app num iframe de outro site (clickjacking). O X-Frame-Options
+    # é o mesmo recado pros navegadores velhos que não leem frame-ancestors.
+    add_header Content-Security-Policy "frame-ancestors 'none'" always;
+    add_header X-Frame-Options DENY always;
+    add_header X-Content-Type-Options nosniff always;
+    # O link de convite traz o código na URL (`/?convite=...`): sem isto ele iria no
+    # Referer de qualquer recurso externo que a página carregasse.
+    add_header Referrer-Policy no-referrer always;
     # Nada de cache sem revalidar: o main.dart.js do Flutter não tem hash no nome, e com a
     # Cloudflare na frente um deploy novo poderia ficar horas servindo o bundle velho. Com
     # no-cache o navegador (e a borda) revalida por ETag — o bundle só é baixado de novo

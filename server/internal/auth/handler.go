@@ -11,6 +11,10 @@ import (
 
 const minPasswordLength = 8
 
+// O bcrypt não aceita senha com mais de 72 bytes (GenerateFromPassword devolve
+// ErrPasswordTooLong). Barrar aqui vira um 400 explicado em vez de um 500.
+const maxPasswordBytes = 72
+
 type Handler struct {
 	service *Service
 }
@@ -54,6 +58,10 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(req.Password) < minPasswordLength {
 		http.Error(w, "Field password must have at least 8 characters", http.StatusBadRequest)
+		return
+	}
+	if len(req.Password) > maxPasswordBytes {
+		http.Error(w, "Field password must have at most 72 bytes", http.StatusBadRequest)
 		return
 	}
 

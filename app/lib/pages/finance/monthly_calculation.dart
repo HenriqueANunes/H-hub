@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:my_platform/services/api_client.dart';
 import 'package:my_platform/services/currency_formatter.dart';
 import 'package:my_platform/services/expense_service.dart';
 import 'package:my_platform/widgets/app_bar_footer.dart';
@@ -48,13 +49,12 @@ class _State extends State<MonthlyCalculationPage> {
     double credit = CurrencyInputFormatter.deformatString(_credit.text);
     double other = CurrencyInputFormatter.deformatString(_other.text);
     double inflows = CurrencyInputFormatter.deformatString(_inflows.text);
-    print(_percentageToInvest.text);
+    // O validator do campo já garantiu que é número.
     double percentageToInvest = double.parse(_percentageToInvest.text) / 100;
 
     final double totalExenses = credit + other + monthExpensesTotal;
 
     _liquidIncome = inflows - totalExenses;
-    print(percentageToInvest);
     _totalInvetment = _liquidIncome * percentageToInvest;
     return _liquidIncome;
   }
@@ -153,14 +153,27 @@ class _State extends State<MonthlyCalculationPage> {
                   suffixText: '%',
                 ),
                 inputFormatters: [PercentageTextInputFormatter()],
+                validator: (value) => double.tryParse(value ?? '') == null
+                    ? 'Informe a porcentagem'
+                    : null,
               ),
               const SizedBox(height: 20.0),
               OutlinedButton.icon(
                 onPressed: () async {
-                  _liquidIncome = await calculateLiquidIncome();
-                  setState(() {
-                    _liquidIncome = _liquidIncome;
-                  });
+                  if (!_formKey.currentState!.validate()) {
+                    return;
+                  }
+                  // O total recorrente vem da API: se ele falhou, o cálculo
+                  // também falha, e o erro precisa aparecer em vez de sumir.
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    final liquidIncome = await calculateLiquidIncome();
+                    if (mounted) {
+                      setState(() => _liquidIncome = liquidIncome);
+                    }
+                  } on ApiException catch (e) {
+                    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                  }
                 },
                 icon: const Icon(Icons.calculate),
                 label: Text('Calcular Renda líquida'),

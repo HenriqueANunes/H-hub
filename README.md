@@ -35,7 +35,7 @@ Tudo JSON. Fora de `/auth/register` e `/auth/login`, toda rota exige
 | `POST /auth/login` | Devolve JWT HS256 + `expires_at` (TTL 24h). Limite: 5/min por IP (rajada de 10). |
 | `GET /auth/me` | Dados do usuário do token. |
 | `GET /expenses?active=true` | Lista as despesas do usuário; sem o param lista tudo, `active=true` filtra por vigência. |
-| `GET /expenses/total?credit=false` | Soma das vigentes; `credit=false` exclui faturas de cartão. |
+| `GET /expenses/total?credit=false` | Soma das saídas vigentes hoje (no fuso de Brasília) — entradas não contam; `credit=false` exclui faturas de cartão. |
 | `GET /expenses/{id}` | Uma despesa. |
 | `POST /expenses` | Cria. |
 | `PUT /expenses/{id}` | Atualiza. |
