@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:my_platform/services/api_client.dart';
@@ -94,120 +95,141 @@ class _LoginPageState extends State<LoginPage> {
           padding: const EdgeInsets.all(24.0),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.hub, size: 64, color: theme.colorScheme.primary),
-                  const SizedBox(height: 16.0),
-                  Text(
-                    _isRegistering ? 'Criar conta' : 'Entrar',
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 32.0),
-                  if (_isRegistering) ...[
-                    TextFormField(
-                      controller: _invite,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Código de convite',
-                        helperText: 'O cadastro é só por convite.',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'O cadastro precisa de um convite'
-                          : null,
-                    ),
-                    const SizedBox(height: 20.0),
-                    TextFormField(
-                      controller: _name,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Nome',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'É necessário preencher o nome'
-                          : null,
-                    ),
-                    const SizedBox(height: 20.0),
-                  ],
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'E-mail',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) => value == null || !value.contains('@')
-                        ? 'E-mail inválido'
-                        : null,
-                  ),
-                  const SizedBox(height: 20.0),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: true,
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(
-                      labelText: 'Senha',
-                      border: OutlineInputBorder(),
-                    ),
-                    // A API exige de 8 caracteres a 72 bytes (limite do bcrypt);
-                    // validar aqui evita uma ida ao servidor. O teto só vale no
-                    // cadastro: no login, senha errada é senha errada.
-                    validator: (value) {
-                      if (value == null || value.length < 8) {
-                        return 'A senha precisa ter ao menos 8 caracteres';
-                      }
-                      if (_isRegistering && utf8.encode(value).length > 72) {
-                        return 'A senha pode ter no máximo 72 bytes '
-                            '(uns 72 caracteres sem acento)';
-                      }
-                      return null;
-                    },
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 20.0),
+            // O AutofillGroup é o que faz o gerenciador de senhas (Bitwarden etc.)
+            // funcionar na web: o Flutter só cria `<input>` de verdade no DOM
+            // enquanto um campo está focado, e só com o grupo + `autofillHints`
+            // ele põe e-mail e senha juntos num `<form>` com `autocomplete`.
+            // Ao sair da tela (o AuthGate troca a página) o grupo faz commit
+            // do contexto, e o navegador/extensão oferece salvar a senha.
+            child: AutofillGroup(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.hub, size: 64, color: theme.colorScheme.primary),
+                    const SizedBox(height: 16.0),
                     Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: theme.colorScheme.error),
+                      _isRegistering ? 'Criar conta' : 'Entrar',
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 32.0),
+                    if (_isRegistering) ...[
+                      TextFormField(
+                        controller: _invite,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Código de convite',
+                          helperText: 'O cadastro é só por convite.',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'O cadastro precisa de um convite'
+                            : null,
+                      ),
+                      const SizedBox(height: 20.0),
+                      TextFormField(
+                        controller: _name,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.name],
+                        decoration: const InputDecoration(
+                          labelText: 'Nome',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'É necessário preencher o nome'
+                            : null,
+                      ),
+                      const SizedBox(height: 20.0),
+                    ],
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.username],
+                      // Na web, foca o e-mail logo de cara: assim os inputs já
+                      // existem no DOM e o "preencher" do popup do Bitwarden acha
+                      // os campos sem precisar clicar antes. Fora da web isso só
+                      // abriria o teclado à toa.
+                      autofocus: kIsWeb && !_isRegistering,
+                      decoration: const InputDecoration(
+                        labelText: 'E-mail',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) =>
+                          value == null || !value.contains('@')
+                          ? 'E-mail inválido'
+                          : null,
+                    ),
+                    const SizedBox(height: 20.0),
+                    TextFormField(
+                      controller: _password,
+                      obscureText: true,
+                      autofillHints: [
+                        _isRegistering
+                            ? AutofillHints.newPassword
+                            : AutofillHints.password,
+                      ],
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _submit(),
+                      decoration: const InputDecoration(
+                        labelText: 'Senha',
+                        border: OutlineInputBorder(),
+                      ),
+                      // A API exige de 8 caracteres a 72 bytes (limite do bcrypt);
+                      // validar aqui evita uma ida ao servidor. O teto só vale no
+                      // cadastro: no login, senha errada é senha errada.
+                      validator: (value) {
+                        if (value == null || value.length < 8) {
+                          return 'A senha precisa ter ao menos 8 caracteres';
+                        }
+                        if (_isRegistering && utf8.encode(value).length > 72) {
+                          return 'A senha pode ter no máximo 72 bytes '
+                              '(uns 72 caracteres sem acento)';
+                        }
+                        return null;
+                      },
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 20.0),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ],
+                    const SizedBox(height: 32.0),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _isBusy ? null : _submit,
+                        child: _isBusy
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(_isRegistering ? 'Cadastrar' : 'Entrar'),
+                      ),
+                    ),
+                    const SizedBox(height: 12.0),
+                    TextButton(
+                      onPressed: _isBusy
+                          ? null
+                          : () => setState(() {
+                              _isRegistering = !_isRegistering;
+                              _error = null;
+                            }),
+                      child: Text(
+                        _isRegistering ? 'Já tenho conta' : 'Criar uma conta',
+                      ),
                     ),
                   ],
-                  const SizedBox(height: 32.0),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _isBusy ? null : _submit,
-                      child: _isBusy
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(_isRegistering ? 'Cadastrar' : 'Entrar'),
-                    ),
-                  ),
-                  const SizedBox(height: 12.0),
-                  TextButton(
-                    onPressed: _isBusy
-                        ? null
-                        : () => setState(() {
-                            _isRegistering = !_isRegistering;
-                            _error = null;
-                          }),
-                    child: Text(
-                      _isRegistering
-                          ? 'Já tenho conta'
-                          : 'Criar uma conta',
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
