@@ -1,7 +1,43 @@
 # Front do H-hub: os estáticos do Flutter e a API na MESMA origem, de propósito — assim
 # o navegador não precisa de CORS e nada muda no lado do Go. Ver server/DEPLOY.md.
+#
+# Duas portas de entrada chegam aqui: o Tailscale (8091 publicada) e o Cloudflare Tunnel
+# (o `cloudflared` na rede Docker `homelab`). O que vem do túnel traz os headers da
+# Cloudflare; o que vem do Tailscale não.
+
+# HSTS só quando o visitante chegou por HTTPS na Cloudflare. Valor vazio = o nginx não
+# manda o header, então o acesso pelo Tailscale (HTTP puro) não é afetado.
+map $http_x_forwarded_proto $hsts {
+    https   "max-age=31536000";
+    default "";
+}
+
 server {
     listen 80;
+
+    # IP real do visitante. Só confia no CF-Connecting-IP quando a conexão vem da rede do
+    # túnel (onde está o `cloudflared`); de fora do Docker ninguém alcança essa rede.
+    # Ressalva consciente: a porta publicada no Tailscale pode chegar aqui com o IP do
+    # gateway dessa mesma rede, então um aparelho do tailnet conseguiria forjar o header —
+    # aceitável, o tailnet é só do Henrique.
+    # Depois disto o $remote_addr já é o do visitante, e é ele que vai no X-Real-IP pra
+    # API (rate limit).
+    set_real_ip_from ${TUNNEL_NETWORK};
+    real_ip_header CF-Connecting-IP;
+
+    # Senha e JWT não podem andar em HTTP: quem chega pela Cloudflare em http:// vai pro
+    # https://. Não depende do "Always Use HTTPS" do painel. No Tailscale o header não
+    # existe e nada muda.
+    if ($http_x_forwarded_proto = "http") {
+        return 301 https://$host$request_uri;
+    }
+
+    add_header Strict-Transport-Security $hsts always;
+    # Nada de cache sem revalidar: o main.dart.js do Flutter não tem hash no nome, e com a
+    # Cloudflare na frente um deploy novo poderia ficar horas servindo o bundle velho. Com
+    # no-cache o navegador (e a borda) revalida por ETag — o bundle só é baixado de novo
+    # quando mudou (304 no resto das vezes).
+    add_header Cache-Control "no-cache" always;
 
     # Resolver do Docker + upstream numa variável. Sem a variável o nginx resolve o nome
     # uma vez só, no boot: ele se recusaria a subir enquanto o container da API não
@@ -22,9 +58,8 @@ server {
         proxy_pass $api$request_uri;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        # IP do cliente pro rate limit da API. Sobrescreve (não concatena), então o
-        # navegador não consegue forjar. Atrás do Cloudflare Tunnel o $remote_addr vira
-        # o cloudflared: aí precisa do `real_ip_header CF-Connecting-IP` antes disto.
+        # IP do cliente pro rate limit da API (já corrigido pelo real_ip lá em cima).
+        # Sobrescreve, não concatena: o navegador não consegue forjar.
         proxy_set_header X-Real-IP $remote_addr;
     }
 

@@ -9,18 +9,29 @@ services:
     environment:
       # Nome do container da API na rede Docker (`container_name` em server/docker-compose.yml).
       API_UPSTREAM: http://h-hub-api:8080
-      # Trava o envsubst do entrypoint nesta única variável, pra ele não encostar em
+      # Sub-rede da rede Docker `homelab`, onde roda o `cloudflared`. Só conexões vindas
+      # dela têm o CF-Connecting-IP aceito como IP do visitante (nginx.conf.template).
+      # Conferir com: docker network inspect homelab --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+      TUNNEL_NETWORK: 172.21.0.0/16
+      # Trava o envsubst do entrypoint nestas variáveis, pra ele não encostar em
       # `$host`/`$request_uri` se um dia existir uma env var com esses nomes.
-      NGINX_ENVSUBST_FILTER: API_UPSTREAM
+      NGINX_ENVSUBST_FILTER: API_UPSTREAM|TUNNEL_NETWORK
     ports:
       # Só na interface do Tailscale, igual à API e ao Postgres — nada de LAN nem de
       # internet. 8090 é a API; 8080 é o Pi-hole e 8000 o Portainer, daí a 8091.
       - "100.80.9.52:8091:80"
     networks:
       - postgres
+      # Por aqui o `cloudflared` alcança este container (rota pública do túnel →
+      # http://h-hub-web:80). É o front que entra na rede do túnel, e não o contrário:
+      # pôr o cloudflared na `postgres` daria a ele acesso direto ao banco.
+      - homelab
 
 # Rede criada pela stack `postgres` (compartilhada). O nome vem do banco, mas é a rede
 # onde o `h-hub-api` está — é por ela que o proxy alcança a API.
 networks:
   postgres:
+    external: true
+  # Rede compartilhada do homelab, onde vivem o `cloudflared`, o site e o Vaultwarden.
+  homelab:
     external: true
