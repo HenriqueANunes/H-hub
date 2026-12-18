@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:my_platform/services/api_client.dart';
 import 'package:my_platform/services/auth_service.dart';
 import 'package:my_platform/themes/tokens.dart';
+import 'package:my_platform/widgets/autofill_text_field.dart';
 import 'package:my_platform/widgets/ui.dart';
 
 /// Tela de entrada. Serve pra login e pra cadastro — o link de baixo alterna.
@@ -135,12 +136,12 @@ class _LoginPageState extends State<LoginPage> {
     final text = context.text;
     const gap = SizedBox(height: Spacing.md);
 
-    // O AutofillGroup é o que faz o gerenciador de senhas (Bitwarden etc.)
-    // funcionar na web: o Flutter só cria `<input>` de verdade no DOM
-    // enquanto um campo está focado, e só com o grupo + `autofillHints`
-    // ele põe e-mail e senha juntos num `<form>` com `autocomplete`.
-    // Ao sair da tela (o AuthGate troca a página) o grupo faz commit
-    // do contexto, e o navegador/extensão oferece salvar a senha.
+    // Os campos são AutofillTextField, não TextFormField: na web eles viram
+    // <input> HTML de verdade, que o Bitwarden consegue preencher (o motivo está
+    // no widget). São todos assim — também convite e nome — porque um TextField
+    // do Flutter na mesma tela brigaria com eles pelo foco.
+    // O AutofillGroup vale fora da web: no Android ele agrupa e-mail e senha e,
+    // ao sair da tela (o AuthGate troca a página), oferece salvar a senha.
     return AutofillGroup(
       child: Form(
         key: _formKey,
@@ -168,64 +169,61 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: Spacing.lg),
             ],
             if (_isRegistering) ...[
-              TextFormField(
+              AutofillTextField(
+                key: const ValueKey('invite'),
                 controller: _invite,
                 enabled: !_isBusy,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Código de convite',
-                  helperText: 'O cadastro é só por convite.',
-                ),
+                labelText: 'Código de convite',
+                helperText: 'O cadastro é só por convite.',
                 validator: (value) => value == null || value.trim().isEmpty
                     ? 'O cadastro precisa de um convite'
                     : null,
               ),
               gap,
-              TextFormField(
+              AutofillTextField(
+                key: const ValueKey('name'),
                 controller: _name,
                 enabled: !_isBusy,
                 textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.name],
-                decoration: const InputDecoration(labelText: 'Nome'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'É necessário preencher o nome'
-                    : null,
+                autofillHint: AutofillHints.name,
+                labelText: 'Nome',
+                validator: (value) =>
+                    value == null || value.trim().isEmpty ? 'É necessário preencher o nome' : null,
               ),
               gap,
             ],
-            TextFormField(
+            AutofillTextField(
+              key: const ValueKey('email'),
               controller: _email,
               enabled: !_isBusy,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.username],
+              autofillHint: AutofillHints.username,
               // Na web, foca o e-mail logo de cara: assim os inputs já
               // existem no DOM e o "preencher" do popup do Bitwarden acha
               // os campos sem precisar clicar antes. Fora da web isso só
               // abriria o teclado à toa.
               autofocus: kIsWeb && !_isRegistering,
-              decoration: const InputDecoration(labelText: 'E-mail'),
+              labelText: 'E-mail',
               validator: (value) =>
                   value == null || !value.contains('@') ? 'E-mail inválido' : null,
             ),
             gap,
-            TextFormField(
+            AutofillTextField(
+              key: const ValueKey('password'),
               controller: _password,
               enabled: !_isBusy,
               obscureText: !_showPassword,
-              autofillHints: [
-                _isRegistering ? AutofillHints.newPassword : AutofillHints.password,
-              ],
+              autofillHint: _isRegistering ? AutofillHints.newPassword : AutofillHints.password,
               textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: 'Senha',
-                suffixIcon: IconButton(
-                  tooltip: _showPassword ? 'Esconder senha' : 'Mostrar senha',
-                  onPressed: () => setState(() => _showPassword = !_showPassword),
-                  icon: Icon(
-                    _showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                  ),
+              onSubmitted: (_) => _submit(),
+              labelText: 'Senha',
+              suffixIcon: IconButton(
+                tooltip: _showPassword ? 'Esconder senha' : 'Mostrar senha',
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                icon: Icon(
+                  _showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
                 ),
               ),
               // A API exige de 8 caracteres a 72 bytes (limite do bcrypt);
@@ -322,7 +320,11 @@ class _BrandPanel extends StatelessWidget {
             spacing: Spacing.sm,
             runSpacing: Spacing.sm,
             children: [
-              _ModuleChip(icon: Icons.account_balance_wallet_rounded, label: 'Finanças', active: true),
+              _ModuleChip(
+                icon: Icons.account_balance_wallet_rounded,
+                label: 'Finanças',
+                active: true,
+              ),
             ],
           ),
           const Spacer(),
@@ -358,7 +360,10 @@ class _ModuleChip extends StatelessWidget {
         children: [
           Icon(icon, size: 20, color: active ? cs.primary : color),
           const SizedBox(width: 10),
-          Text(label, style: context.text.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.w500)),
+          Text(
+            label,
+            style: context.text.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.w500),
+          ),
         ],
       ),
     );
