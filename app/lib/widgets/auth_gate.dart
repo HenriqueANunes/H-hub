@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:my_platform/main.dart';
 import 'package:my_platform/pages/auth/login.dart';
-import 'package:my_platform/pages/home.dart';
 import 'package:my_platform/services/api_client.dart';
 import 'package:my_platform/services/auth_service.dart';
+import 'package:my_platform/widgets/app_shell.dart';
 
 /// Raiz do app: decide entre login e conteúdo, e é quem reage à sessão cair.
 class AuthGate extends StatefulWidget {
@@ -52,7 +52,7 @@ class _AuthGateState extends State<AuthGate> {
         return ValueListenableBuilder<bool>(
           valueListenable: AuthService.instance.isLoggedIn,
           builder: (context, isLoggedIn, _) =>
-              isLoggedIn ? const HomePage() : const LoginPage(),
+              isLoggedIn ? const HubShell() : const LoginPage(),
         );
       },
     );

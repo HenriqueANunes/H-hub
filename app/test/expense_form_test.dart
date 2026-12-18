@@ -31,7 +31,8 @@ void main() {
     );
 
     expect(_recurringChecked(tester), isTrue);
-    expect(find.text('Começa em: 01/01/2026'), findsOneWidget);
+    expect(find.text('01/01/2026'), findsOneWidget);
+    expect(find.text('Sem data final'), findsOneWidget);
   });
 
   testWidgets('despesa com período não abre como recorrente', (tester) async {
@@ -47,7 +48,7 @@ void main() {
     );
 
     expect(_recurringChecked(tester), isFalse);
-    expect(find.textContaining('Data final: 30/06/2026'), findsOneWidget);
+    expect(find.text('30/06/2026'), findsOneWidget);
   });
 
   testWidgets('desmarcar recorrente sem escolher o período não salva', (tester) async {
@@ -72,13 +73,12 @@ void main() {
   testWidgets('recorrente sem data de início não salva', (tester) async {
     await _pumpForm(tester, null);
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Nome da despesa'), 'Luz');
+    await tester.enterText(find.byKey(const Key('expense-name')), 'Luz');
     await tester.tap(find.text('Despesa recorrente'));
     await tester.pump();
     await tester.tap(find.text('Salvar'));
     await tester.pump();
 
-    // Aparece no rótulo e na mensagem de erro.
-    expect(find.text('Selecione a data de início'), findsNWidgets(2));
+    expect(find.text('Selecione a data de início'), findsOneWidget);
   });
 }
