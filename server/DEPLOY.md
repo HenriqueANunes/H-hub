@@ -57,8 +57,8 @@ docker logs -f h-hub-api
 ```
 
 As migrations vão embutidas no binário e rodam no startup, então não há passo de
-schema aqui. O banco `h_hub` já está na versão `1`; o container reconhece isso e
-não reaplica nada.
+schema aqui. O container lê a versão em que o banco `h_hub` está e aplica só as que
+faltam — a `0002` (convites) entra sozinha no primeiro deploy depois dela.
 
 ### 4. Registrar o runner
 
@@ -108,6 +108,22 @@ cd /home/hman/h-hub && git pull && cd server && docker compose up -d --build
 systemctl status actions.runner.HenriqueANunes-H-hub.hserver-h-hub.service
 ```
 
+### Convites
+
+O cadastro só funciona com convite, e convite só se gera aqui — a API pública não tem
+rota pra isso. O subcomando roda **dentro do container**, que já tem o `DATABASE_DSN`
+(a imagem é distroless, sem shell, mas o `docker exec` do próprio binário funciona):
+
+```bash
+docker exec h-hub-api /hhub invite create -nota "pra fulano"   # -dias N (padrão 7)
+docker exec h-hub-api /hhub invite list
+docker exec h-hub-api /hhub invite revoke <id>
+```
+
+O código aparece **uma vez só**, na saída do `create` — no banco fica só o SHA-256. Na
+web, o link `<site>/?convite=<código>` abre direto no cadastro, já preenchido. As datas
+saem em UTC (a imagem não tem fuso).
+
 O workflow (`.github/workflows/deploy-api.yml`) só dispara em push que toque em
 `server/` — commit que mexe só no Flutter não redeploya a API. Para forçar, usar
 **Run workflow** (`workflow_dispatch`) na aba Actions.
@@ -156,7 +172,9 @@ front não conhece segredo nenhum, o token vive no navegador.
 
 - 🔒 **TLS** — o JWT viaja em texto no header `Authorization`. Hoje só roda no
   Tailscale, que já cifra; num Cloudflare Tunnel isso deixa de ser opcional.
-- 🔒 **Rate limit** em `POST /auth/login` e `/auth/register`. O front web torna isso mais
-  urgente no dia do túnel público: cadastro aberto na internet sem limitador.
+- ~~**Rate limit**~~ e ~~**cadastro aberto**~~ — feitos: limite por IP em `/auth/login` e
+  `/auth/register`, e cadastro só por convite. Ao ligar o Cloudflare Tunnel, o nginx do
+  front precisa de `set_real_ip_from` + `real_ip_header CF-Connecting-IP`, senão a API vê
+  todo mundo com o IP do `cloudflared` e todos dividem o mesmo limite.
 - **Healthcheck no compose** — a imagem é distroless (sem shell nem curl), então
   um `healthcheck` teria que vir de um endpoint próprio no binário.

@@ -9,7 +9,10 @@ CRUD do Financeiro + autenticação (bcrypt, JWT HS256). As rotas estão listada
 
 ```
 main.go                       roteamento e wiring
-internal/auth/                cadastro, login, JWT, middleware
+invite_cli.go                 subcomando `hhub invite` (gerar/listar/revogar convites)
+internal/auth/                cadastro (com convite), login, JWT, middleware
+internal/invites/             códigos de convite: geração, hash, repositório
+internal/ratelimit/           limite por IP nas rotas públicas
 internal/expenses/            CRUD do Financeiro
 internal/database/            pool pgx, migrations embutidas
 ```
@@ -33,6 +36,32 @@ O IP é o do servidor no Tailscale — o Postgres do homelab não é exposto na 
 go run .
 ```
 
+Convites (o cadastro exige um). **Atenção:** o `.env` aponta pro banco do servidor, então
+isto gera convite de verdade lá:
+
+```bash
+go run . invite create -nota "pra fulano"   # -dias N muda a validade (padrão 7)
+go run . invite list
+go run . invite revoke <id>
+```
+
+## Testes
+
+```bash
+go test ./...
+```
+
+Os testes do cadastro por convite (`internal/auth/register_test.go`) precisam de um
+Postgres **descartável** — cada teste apaga as tabelas. Sem `TEST_DATABASE_DSN` eles são
+pulados:
+
+```bash
+docker run -d --rm --name hhub-test-pg -e POSTGRES_PASSWORD=test \
+  -e POSTGRES_DB=hhub_test -p 127.0.0.1:55432:5432 postgres:17-alpine
+TEST_DATABASE_DSN=postgres://postgres:test@127.0.0.1:55432/hhub_test go test ./...
+docker stop hhub-test-pg
+```
+
 ## Migrations
 
 **golang-migrate**, em `internal/database/migrations/`, um par `.up.sql`/`.down.sql`
@@ -44,5 +73,4 @@ banco que já rodou aquela versão fica dessincronizado sem ninguém perceber.
 
 ## Dívidas conhecidas
 
-- Sem rate limit em `/auth/login` e `/auth/register`.
-- Sem CORS (só vai fazer falta quando o Flutter web entrar).
+- Rate limit em memória: reiniciar o container zera os contadores.

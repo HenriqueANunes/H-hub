@@ -22,6 +22,10 @@ server {
         proxy_pass $api$request_uri;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # IP do cliente pro rate limit da API. Sobrescreve (não concatena), então o
+        # navegador não consegue forjar. Atrás do Cloudflare Tunnel o $remote_addr vira
+        # o cloudflared: aí precisa do `real_ip_header CF-Connecting-IP` antes disto.
+        proxy_set_header X-Real-IP $remote_addr;
     }
 
     location / {

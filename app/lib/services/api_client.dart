@@ -107,6 +107,16 @@ class ApiClient {
       await onUnauthorized?.call();
       throw UnauthorizedException('Sessão expirada. Entre de novo.');
     }
+    // Rate limit da API (hoje só no login e no cadastro).
+    if (response.statusCode == 429) {
+      final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+      throw ApiException(
+        429,
+        seconds == null
+            ? 'Muitas tentativas. Espere um pouco e tente de novo.'
+            : 'Muitas tentativas. Tente de novo em ${_humanWait(seconds)}.',
+      );
+    }
     if (response.statusCode >= 400) {
       final message = response.body.trim();
       throw ApiException(
@@ -119,5 +129,14 @@ class ApiClient {
       return null;
     }
     return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  /// "40 segundos", "1 minuto", "12 minutos" — pro aviso de rate limit.
+  static String _humanWait(int seconds) {
+    if (seconds < 60) {
+      return '$seconds ${seconds == 1 ? 'segundo' : 'segundos'}';
+    }
+    final minutes = (seconds / 60).ceil();
+    return '$minutes ${minutes == 1 ? 'minuto' : 'minutos'}';
   }
 }

@@ -18,16 +18,30 @@ class _LoginPageState extends State<LoginPage> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _invite = TextEditingController();
 
   bool _isRegistering = false;
   bool _isBusy = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Link de convite (`/?convite=XXXX`): abre direto no cadastro, já preenchido.
+    // Fora da web o Uri.base não tem query, então isso não faz nada.
+    final code = Uri.base.queryParameters['convite'];
+    if (code != null && code.trim().isNotEmpty) {
+      _invite.text = code.trim();
+      _isRegistering = true;
+    }
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _invite.dispose();
     super.dispose();
   }
 
@@ -47,6 +61,7 @@ class _LoginPageState extends State<LoginPage> {
           _name.text.trim(),
           _email.text.trim(),
           _password.text,
+          _invite.text.trim(),
         );
       }
       // Cadastro não devolve token, então entra logo em seguida.
@@ -85,6 +100,20 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 32.0),
                   if (_isRegistering) ...[
+                    TextFormField(
+                      controller: _invite,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Código de convite',
+                        helperText: 'O cadastro é só por convite.',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'O cadastro precisa de um convite'
+                          : null,
+                    ),
+                    const SizedBox(height: 20.0),
                     TextFormField(
                       controller: _name,
                       textInputAction: TextInputAction.next,

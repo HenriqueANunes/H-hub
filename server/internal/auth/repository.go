@@ -21,8 +21,35 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{pool: pool}
 }
 
-func (r *Repository) Create(ctx context.Context, user User) (User, error) {
-	err := r.pool.QueryRow(ctx,
+// CreateWithInvite consome o convite e cria o usuário na mesma transação: se o
+// e-mail já existir, o rollback devolve o convite. O convite é checado primeiro,
+// então sem convite válido ninguém descobre se um e-mail tem conta.
+func (r *Repository) CreateWithInvite(ctx context.Context, user User, inviteHash string) (User, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return User{}, fmt.Errorf("begin register: %w", err)
+	}
+	// Depois de um Commit bem-sucedido o Rollback não faz nada.
+	defer tx.Rollback(ctx)
+
+	// O UPDATE trava a linha: dois cadastros com o mesmo código ao mesmo tempo
+	// não passam os dois — o segundo espera e aí já vê used_at preenchido.
+	var inviteID int64
+	err = tx.QueryRow(ctx,
+		`UPDATE invites
+		 SET used_at = now()
+		 WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()
+		 RETURNING id`,
+		inviteHash,
+	).Scan(&inviteID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return User{}, ErrInvalidInvite
+		}
+		return User{}, fmt.Errorf("consume invite: %w", err)
+	}
+
+	err = tx.QueryRow(ctx,
 		`INSERT INTO users (name, email, password)
 		 VALUES ($1, $2, $3)
 		 RETURNING id, created_at`,
@@ -34,6 +61,14 @@ func (r *Repository) Create(ctx context.Context, user User) (User, error) {
 			return User{}, ErrEmailTaken
 		}
 		return User{}, fmt.Errorf("create user: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE invites SET used_by = $1 WHERE id = $2`, user.ID, inviteID); err != nil {
+		return User{}, fmt.Errorf("link invite to user: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return User{}, fmt.Errorf("commit register: %w", err)
 	}
 	return user, nil
 }

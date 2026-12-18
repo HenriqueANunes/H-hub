@@ -41,6 +41,9 @@ func Migrate(pool *pgxpool.Pool) error {
 	if err != nil {
 		return fmt.Errorf("creating migrator: %w", err)
 	}
+	// O driver pega uma conexão do pool e só devolve no Close. Sem isso ela fica
+	// presa pra sempre — e um pool.Close() depois disso trava esperando por ela.
+	defer m.Close()
 
 	// ErrNoChange é o caso normal: o banco já está na última versão.
 	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {

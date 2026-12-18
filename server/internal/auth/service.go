@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"hhub/internal/invites"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -19,17 +21,20 @@ func NewService(repo *Repository, tokens *TokenIssuer) *Service {
 	return &Service{repo: repo, tokens: tokens}
 }
 
-func (s *Service) Register(ctx context.Context, name, email, password string) (User, error) {
+// Register cria a conta consumindo um convite (ver o pacote invites).
+func (s *Service) Register(ctx context.Context, name, email, password, inviteCode string) (User, error) {
+	// O bcrypt roda antes de abrir a transação, pra não segurar a linha do
+	// convite travada enquanto a CPU calcula o hash.
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return User{}, fmt.Errorf("hash password: %w", err)
 	}
 
-	return s.repo.Create(ctx, User{
+	return s.repo.CreateWithInvite(ctx, User{
 		Name:         name,
 		Email:        normalizeEmail(email),
 		PasswordHash: string(hash),
-	})
+	}, invites.Hash(inviteCode))
 }
 
 // Login devolve o token de acesso e quando ele expira.

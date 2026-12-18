@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"hhub/internal/auth"
 	"hhub/internal/database"
 	"hhub/internal/expenses"
+	"hhub/internal/ratelimit"
 	"log"
 	"net/http"
 	"os"
@@ -24,6 +26,15 @@ func main() {
 	dsn := os.Getenv("DATABASE_DSN")
 	if dsn == "" {
 		log.Fatal("DATABASE_DSN environment variable not set")
+	}
+
+	// `hhub invite ...`: gerencia convites de cadastro e sai, sem subir a API.
+	if len(os.Args) > 1 && os.Args[1] == "invite" {
+		if err := runInviteCLI(dsn, os.Args[2:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "erro:", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	jwtSecret := os.Getenv("JWT_SECRET")
@@ -53,9 +64,12 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	// Públicas.
-	mux.HandleFunc("POST /auth/register", authHandler.Register)
-	mux.HandleFunc("POST /auth/login", authHandler.Login)
+	// Públicas, com limite por IP contra força bruta e abuso do bcrypt. Cada rota
+	// tem o seu balde. Ver ratelimit.ClientIP para de onde sai o IP.
+	loginLimiter := ratelimit.New(12*time.Second, 10)   // 5/min, rajada de 10
+	registerLimiter := ratelimit.New(12*time.Minute, 5) // 5/h, rajada de 5
+	mux.Handle("POST /auth/register", ratelimit.Middleware(registerLimiter, http.HandlerFunc(authHandler.Register)))
+	mux.Handle("POST /auth/login", ratelimit.Middleware(loginLimiter, http.HandlerFunc(authHandler.Login)))
 
 	// Protegidas: exigem `Authorization: Bearer <token>`.
 	protected := http.NewServeMux()

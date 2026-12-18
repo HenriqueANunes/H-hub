@@ -23,6 +23,7 @@ type registerRequest struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	Invite   string `json:"invite"`
 }
 
 type loginRequest struct {
@@ -56,8 +57,17 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.service.Register(r.Context(), req.Name, req.Email, req.Password)
+	if strings.TrimSpace(req.Invite) == "" {
+		http.Error(w, "Field invite is required", http.StatusBadRequest)
+		return
+	}
+
+	user, err := h.service.Register(r.Context(), req.Name, req.Email, req.Password, req.Invite)
 	if err != nil {
+		if errors.Is(err, ErrInvalidInvite) {
+			http.Error(w, "Invalid or expired invite", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, ErrEmailTaken) {
 			http.Error(w, "Email already registered", http.StatusConflict)
 			return

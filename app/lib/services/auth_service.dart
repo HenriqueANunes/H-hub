@@ -57,12 +57,30 @@ class AuthService {
   }
 
   /// Cadastra o usuário. Não devolve token — quem chama emenda um `login`.
-  Future<UserModel> register(String name, String email, String password) async {
-    final data = await ApiClient.instance.post('/auth/register', {
-      'name': name,
-      'email': email,
-      'password': password,
-    });
+  /// O cadastro só funciona com um convite válido (gerado no servidor).
+  Future<UserModel> register(
+    String name,
+    String email,
+    String password,
+    String invite,
+  ) async {
+    final dynamic data;
+    try {
+      data = await ApiClient.instance.post('/auth/register', {
+        'name': name,
+        'email': email,
+        'password': password,
+        'invite': invite,
+      });
+    } on ApiException catch (e) {
+      if (e.statusCode == 403) {
+        throw ApiException(403, 'Convite inválido, já usado ou vencido.');
+      }
+      if (e.statusCode == 409) {
+        throw ApiException(409, 'Esse e-mail já tem conta.');
+      }
+      rethrow;
+    }
     return UserModel.fromJson(data as Map<String, dynamic>);
   }
 

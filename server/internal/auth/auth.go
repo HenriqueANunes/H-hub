@@ -9,6 +9,8 @@ var (
 	ErrEmailTaken         = errors.New("email already registered")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrUserNotFound       = errors.New("user not found")
+	// Convite inexistente, já usado ou vencido — de propósito, a mesma resposta pros três.
+	ErrInvalidInvite = errors.New("invalid or expired invite")
 )
 
 // User espelha a tabela `users`. O hash da senha nunca sai em JSON — a coluna no

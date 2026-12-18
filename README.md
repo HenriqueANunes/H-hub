@@ -26,12 +26,13 @@ Monorepo com front e back no mesmo repositório.
 Base: `http://100.80.9.52:8090` (dev e desktop). No front web a base é a **origem da
 própria página**, porque o nginx faz o proxy — ver "Por que não existe CORS aqui".
 Tudo JSON. Fora de `/auth/register` e `/auth/login`, toda rota exige
-`Authorization: Bearer <token>`.
+`Authorization: Bearer <token>`. As duas públicas têm rate limit por IP: estourou,
+`429` com `Retry-After`. Convites são gerados no servidor — ver `server/DEPLOY.md`.
 
 | Rota | O que faz |
 |------|-----------|
-| `POST /auth/register` | Cadastro (bcrypt). `409` se o email já existe. |
-| `POST /auth/login` | Devolve JWT HS256 + `expires_at` (TTL 24h). |
+| `POST /auth/register` | Cadastro (bcrypt), **só com convite** no campo `invite`. `403` se o convite é inválido, usado ou vencido; `409` se o email já existe. Limite: 5/h por IP. |
+| `POST /auth/login` | Devolve JWT HS256 + `expires_at` (TTL 24h). Limite: 5/min por IP (rajada de 10). |
 | `GET /auth/me` | Dados do usuário do token. |
 | `GET /expenses?active=true` | Lista as despesas do usuário; sem o param lista tudo, `active=true` filtra por vigência. |
 | `GET /expenses/total?credit=false` | Soma das vigentes; `credit=false` exclui faturas de cartão. |
