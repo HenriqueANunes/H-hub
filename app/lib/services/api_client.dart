@@ -96,11 +96,13 @@ class ApiClient {
       throw ConnectionException('Não foi possível conectar em $baseUrl: ${e.message}');
     }
 
-    return _decode(response);
+    return _decode(response, sentToken: request.headers.containsKey('Authorization'));
   }
 
-  Future<dynamic> _decode(http.Response response) async {
-    if (response.statusCode == 401) {
+  Future<dynamic> _decode(http.Response response, {required bool sentToken}) async {
+    // 401 só significa "sessão morreu" quando a request levou token. Sem token
+    // (login), 401 é credencial errada e cai no tratamento genérico abaixo.
+    if (response.statusCode == 401 && sentToken) {
       // A sessão morreu: avisa quem cuida disso antes de propagar o erro.
       await onUnauthorized?.call();
       throw UnauthorizedException('Sessão expirada. Entre de novo.');

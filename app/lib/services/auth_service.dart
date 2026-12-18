@@ -34,10 +34,18 @@ class AuthService {
   }
 
   Future<void> login(String email, String password) async {
-    final data = await ApiClient.instance.post('/auth/login', {
-      'email': email,
-      'password': password,
-    });
+    final dynamic data;
+    try {
+      data = await ApiClient.instance.post('/auth/login', {
+        'email': email,
+        'password': password,
+      });
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        throw ApiException(401, 'E-mail ou senha incorretos.');
+      }
+      rethrow;
+    }
 
     final token = data['token'] as String;
     final prefs = await SharedPreferences.getInstance();
