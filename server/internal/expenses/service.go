@@ -38,6 +38,21 @@ func (s *Service) Delete(ctx context.Context, userID, id int64) error {
 	return s.repo.Delete(ctx, userID, id)
 }
 
+// Total soma as despesas vigentes hoje. Com excludeCredit, as faturas de cartão
+// ficam de fora (elas já aparecem dentro das outras despesas). A soma é aqui e
+// não no SQL porque o valor está cifrado no banco.
 func (s *Service) Total(ctx context.Context, userID int64, excludeCredit bool) (int64, error) {
-	return s.repo.Total(ctx, userID, time.Now(), excludeCredit)
+	now := time.Now()
+	active, err := s.repo.List(ctx, userID, &now)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, e := range active {
+		if excludeCredit && e.IsCredit {
+			continue
+		}
+		total += e.ValueCents
+	}
+	return total, nil
 }

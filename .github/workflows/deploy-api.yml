@@ -4,7 +4,7 @@ name: Deploy API
 # self-hosted runner. A cada push na master que toque em `server/`, o runner
 # atualiza o repo no servidor e sobe o container.
 #
-# Os segredos (DATABASE_DSN, JWT_SECRET) ficam no `server/.env` do servidor, fora
+# Os segredos (DATABASE_DSN, JWT_SECRET, DATA_KEYS) ficam no `server/.env` do servidor, fora
 # do git — o workflow não os toca, e o `git reset --hard` não os apaga porque o
 # arquivo é gitignored.
 #

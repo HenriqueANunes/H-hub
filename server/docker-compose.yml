@@ -12,6 +12,9 @@ services:
       # não o IP do Tailscale que o .env de desenvolvimento usa.
       DATABASE_DSN: ${DATABASE_DSN:?defina DATABASE_DSN no .env}
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      # Cifra nome e valor das despesas no banco. Sem ela a API não sobe, e sem a
+      # MESMA chave os dados já gravados não abrem — cópia no Vaultwarden.
+      DATA_KEYS: ${DATA_KEYS:?defina DATA_KEYS no .env}
     ports:
       # Publicada só na interface do Tailscale, igual ao Postgres — nada de LAN
       # nem de internet. O Tailscale já cifra, então o JWT não viaja em texto.

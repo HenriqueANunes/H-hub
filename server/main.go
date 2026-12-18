@@ -6,6 +6,7 @@ import (
 	"hhub/internal/auth"
 	"hhub/internal/database"
 	"hhub/internal/expenses"
+	"hhub/internal/fieldcrypt"
 	"hhub/internal/ratelimit"
 	"log"
 	"net/http"
@@ -42,6 +43,13 @@ func main() {
 		log.Fatal("JWT_SECRET environment variable not set")
 	}
 
+	// Chave(s) que cifram nome e valor das despesas no banco. Perder a chave é
+	// perder esses dados: a cópia fica no Vaultwarden. Formato em fieldcrypt.ParseKeys.
+	dataKeys, err := fieldcrypt.ParseKeys(os.Getenv("DATA_KEYS"))
+	if err != nil {
+		log.Fatal("DATA_KEYS: ", err)
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -51,14 +59,14 @@ func main() {
 	}
 	defer pool.Close()
 
-	if err := database.Migrate(pool); err != nil {
+	if err := database.Migrate(pool, expenses.EncryptPlaintextHook(pool, dataKeys)); err != nil {
 		log.Fatal("Error running migrations: ", err)
 	}
 
 	authService := auth.NewService(auth.NewRepository(pool), auth.NewTokenIssuer(jwtSecret, tokenTTL))
 	authHandler := auth.NewHandler(authService)
 
-	repo := expenses.NewRepository(pool)
+	repo := expenses.NewRepository(pool, dataKeys)
 	service := expenses.NewService(repo)
 	handler := expenses.NewHandler(service)
 
