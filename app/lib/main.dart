@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:my_platform/themes/theme.dart';
+import 'package:my_platform/themes/tokens.dart';
 
 import 'package:my_platform/pages/finance/finance.dart';
 import 'package:my_platform/pages/finance/monthly_calculation.dart';
@@ -26,8 +27,17 @@ class MyApp extends StatelessWidget {
       title: 'H-hub',
       debugShowCheckedModeBanner: false,
       navigatorKey: appNavigatorKey,
-      theme: CustomTheme.lightThemeData(context),
+      theme: CustomTheme.lightThemeData(),
       darkTheme: CustomTheme.darkThemeData(),
+      // No celular, títulos e números grandes usam a escala menor dos tokens.
+      builder: (context, child) {
+        if (MediaQuery.sizeOf(context).width >= Breakpoints.tablet) return child!;
+        final theme = Theme.of(context);
+        return Theme(
+          data: theme.copyWith(textTheme: CustomTheme.compactTextTheme(theme.textTheme)),
+          child: child!,
+        );
+      },
       home: const AuthGate(),
       routes: {
         '/finance/finance.dart': (context) => const FinancePage(),
