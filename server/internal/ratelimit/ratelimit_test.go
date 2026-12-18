@@ -163,3 +163,44 @@ func TestMiddlewareReturns429WithRetryAfter(t *testing.T) {
 		t.Fatalf("handler chamado %d vezes, esperava 1", calls)
 	}
 }
+
+func TestKey(t *testing.T) {
+	tests := []struct{ ip, want string }{
+		{"203.0.113.7", "203.0.113.7"},
+		{"2804:14c:87d1:5042:f0ae:77dd:6d5c:a6c1", "2804:14c:87d1:5042::/64"},
+		{"2804:14c:87d1:5042::1", "2804:14c:87d1:5042::/64"},
+		{"2804:14c:87d1:5043::1", "2804:14c:87d1:5043::/64"},
+		{"lixo", "lixo"},
+	}
+	for _, tt := range tests {
+		if got := Key(tt.ip); got != tt.want {
+			t.Errorf("Key(%q) = %q, esperava %q", tt.ip, got, tt.want)
+		}
+	}
+}
+
+func TestMiddlewareGroupsIPv6By64(t *testing.T) {
+	l, _ := newTestLimiter(time.Minute, 1)
+	h := Middleware(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+
+	do := func(ip string) int {
+		r := httptest.NewRequest(http.MethodPost, "/auth/login", nil)
+		r.RemoteAddr = "172.18.0.5:1234" // atrás do nginx
+		r.Header.Set("X-Real-IP", ip)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+
+	if code := do("2804:14c:87d1:5042::1"); code != http.StatusOK {
+		t.Fatalf("primeira: %d", code)
+	}
+	// Outro endereço do mesmo /64: mesmo balde, já vazio.
+	if code := do("2804:14c:87d1:5042:ffff::9"); code != http.StatusTooManyRequests {
+		t.Fatalf("mesmo /64, outro endereço: %d, esperava 429", code)
+	}
+	// /64 vizinho é outra conexão.
+	if code := do("2804:14c:87d1:5043::1"); code != http.StatusOK {
+		t.Fatalf("outro /64: %d, esperava 200", code)
+	}
+}

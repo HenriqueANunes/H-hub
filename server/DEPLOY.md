@@ -168,13 +168,23 @@ O primeiro build baixa o SDK do Flutter (1,5 GB, pinado na versão do `.tool-ver
 leva vários minutos; os seguintes reaproveitam a camada. **Não precisa de `.env`** — o
 front não conhece segredo nenhum, o token vive no navegador.
 
-## Pendências antes de expor publicamente
+## Acesso público (Cloudflare Tunnel)
 
-- 🔒 **TLS** — o JWT viaja em texto no header `Authorization`. Hoje só roda no
-  Tailscale, que já cifra; num Cloudflare Tunnel isso deixa de ser opcional.
-- ~~**Rate limit**~~ e ~~**cadastro aberto**~~ — feitos: limite por IP em `/auth/login` e
-  `/auth/register`, e cadastro só por convite. Ao ligar o Cloudflare Tunnel, o nginx do
-  front precisa de `set_real_ip_from` + `real_ip_header CF-Connecting-IP`, senão a API vê
-  todo mundo com o IP do `cloudflared` e todos dividem o mesmo limite.
+No ar desde 2026-12-18 em **`https://hub.hserver.dev.br`**. O túnel é o `cloudflared` que
+já existia no servidor (rede Docker `homelab`), gerenciado pelo painel Zero Trust da
+Cloudflare: a rota é *Public Hostname* `hub.hserver.dev.br` → `HTTP` `h-hub-web:80`.
+
+- O `h-hub-web` está nas redes `postgres` (pra alcançar a API) **e** `homelab` (pra ser
+  alcançado pelo `cloudflared`). O contrário — pôr o `cloudflared` na `postgres` — daria
+  ao túnel acesso direto ao banco.
+- O nginx confia no `CF-Connecting-IP` só de conexões vindas da sub-rede da `homelab`
+  (`TUNNEL_NETWORK` no compose). Se a rede for recriada com outra sub-rede, atualizar ali,
+  senão o rate limit passa a ver todo mundo como o `cloudflared`.
+- `http://` → 301 pra `https://` no próprio nginx (o "Always Use HTTPS" da zona está
+  desligado), HSTS só pra quem chega por HTTPS, e `Cache-Control: no-cache` pra a
+  Cloudflare não segurar um `main.dart.js` velho depois de um deploy.
+- A API (8090) continua só no Tailscale; o caminho público passa sempre pelo nginx.
+
+## Pendências
 - **Healthcheck no compose** — a imagem é distroless (sem shell nem curl), então
   um `healthcheck` teria que vir de um endpoint próprio no binário.

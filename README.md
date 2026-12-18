@@ -17,8 +17,8 @@ Monorepo com front e back no mesmo repositório.
   pelo Tailscale (`100.80.9.52:8090`) — ver [`server/DEPLOY.md`](server/DEPLOY.md).
 - **`app/`** — migrado do SQLite local para a API: login com token e CRUD por HTTP.
   Sem cache offline — o app não abre sem o servidor no ar.
-- **web** — **no ar** em `http://100.80.9.52:8091` desde 26/07/2026, também só pelo
-  Tailscale e também com deploy contínuo. Um nginx serve os estáticos do Flutter **e**
+- **web** — **pública** em `https://hub.hserver.dev.br` desde 18/12/2026 (Cloudflare Tunnel;
+  cadastro só por convite), e pelo Tailscale em `http://100.80.9.52:8091`. Deploy contínuo. Um nginx serve os estáticos do Flutter **e**
   faz proxy da API na mesma origem — ver [`server/DEPLOY.md`](server/DEPLOY.md).
 
 ## API
@@ -26,7 +26,7 @@ Monorepo com front e back no mesmo repositório.
 Base: `http://100.80.9.52:8090` (dev e desktop). No front web a base é a **origem da
 própria página**, porque o nginx faz o proxy — ver "Por que não existe CORS aqui".
 Tudo JSON. Fora de `/auth/register` e `/auth/login`, toda rota exige
-`Authorization: Bearer <token>`. As duas públicas têm rate limit por IP: estourou,
+`Authorization: Bearer <token>`. As duas públicas têm rate limit por IP (IPv6 agrupado por /64): estourou,
 `429` com `Retry-After`. Convites são gerados no servidor — ver `server/DEPLOY.md`.
 
 | Rota | O que faz |
@@ -128,9 +128,9 @@ servidor o valor é `http://h-hub-api:8080`, definido no `app/docker-compose.yml
 4. ⏭️ **E2EE** nos campos sensíveis — chave derivada da senha, decifra no Flutter.
 
 Pendências conhecidas: Android (falta `INTERNET` no manifest e token em
-`flutter_secure_storage`), rate limit no login, cache offline, e **TLS — bloqueante
-antes de expor publicamente**, porque o JWT viaja em texto no header. CORS saiu da
-lista: virou desnecessário pela escolha de same-origin, não por código.
+`flutter_secure_storage`) e cache offline. TLS, rate limit e cadastro por convite foram
+resolvidos antes de publicar (2026-12-18). CORS saiu da lista: virou desnecessário pela
+escolha de same-origin, não por código.
 
 O módulo "Dispositivos de Som" foi removido em 26/07/2026 — dependia de `win32audio`
 (Windows via `dart:ffi`), que não compila pra web.

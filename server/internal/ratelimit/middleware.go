@@ -15,7 +15,7 @@ import (
 func Middleware(l *Limiter, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := ClientIP(r)
-		ok, retryAfter := l.Allow(ip)
+		ok, retryAfter := l.Allow(Key(ip))
 		if !ok {
 			seconds := int(math.Ceil(retryAfter.Seconds()))
 			log.Printf("rate limit: %s %s from %s (retry in %ds)", r.Method, r.URL.Path, ip, seconds)
@@ -51,4 +51,20 @@ func ClientIP(r *http.Request) string {
 		}
 	}
 	return peer.String()
+}
+
+// Key é a chave do balde para um IP. IPv4 conta por endereço. IPv6 conta por /64:
+// é o bloco que um provedor entrega pra uma única conexão (a Claro entrega um
+// desses pra casa toda), e dentro dele quem quiser troca de endereço à vontade —
+// limitar por endereço seria dar um balde novo a cada troca.
+func Key(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || !addr.Is6() {
+		return ip
+	}
+	prefix, err := addr.Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return prefix.String()
 }
