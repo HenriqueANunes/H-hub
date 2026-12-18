@@ -89,6 +89,13 @@ func legacyRows(pool *pgxpool.Pool) database.Hook {
 	}}
 }
 
+func fmtDate(d *time.Time) string {
+	if d == nil {
+		return "-"
+	}
+	return d.Format("2006-01-02")
+}
+
 func columnExists(t *testing.T, pool *pgxpool.Pool, column string) bool {
 	t.Helper()
 	var exists bool
@@ -101,16 +108,22 @@ func columnExists(t *testing.T, pool *pgxpool.Pool, column string) bool {
 	return exists
 }
 
+// allHooks: o que o main passa, precedido de hooks de teste que gravam dados
+// "antigos" em versões anteriores.
+func allHooks(pool *pgxpool.Pool, keys *fieldcrypt.Keyring, before ...database.Hook) []database.Hook {
+	return append(before, MigrationHooks(pool, keys)...)
+}
+
 func TestMigrationEncryptsLegacyRows(t *testing.T) {
 	pool := freshDB(t)
 	keys := testKeys(t)
 	ctx := context.Background()
 
-	if err := database.Migrate(pool, legacyRows(pool), EncryptPlaintextHook(pool, keys)); err != nil {
+	if err := database.Migrate(pool, allHooks(pool, keys, legacyRows(pool))...); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, col := range []string{"name", "value_cents"} {
+	for _, col := range []string{"name", "value_cents", "date_start", "date_end"} {
 		if columnExists(t, pool, col) {
 			t.Errorf("coluna em claro %q ainda existe", col)
 		}
@@ -133,13 +146,21 @@ func TestMigrationEncryptsLegacyRows(t *testing.T) {
 	}
 	var got []string
 	for _, e := range all {
-		got = append(got, fmt.Sprintf("%s=%d", e.Name, e.ValueCents))
+		got = append(got, fmt.Sprintf("%s=%d[%s..%s]", e.Name, e.ValueCents, fmtDate(e.DateStart), fmtDate(e.DateEnd)))
 	}
-	if want := "Aluguel=150000 Fatura Nubank=80000 Curso velho=30000"; strings.Join(got, " ") != want {
-		t.Errorf("List = %v, esperava %s", got, want)
+	want := "Aluguel=150000[-..-] Fatura Nubank=80000[-..-] Curso velho=30000[2020-01-01..2020-12-31]"
+	if strings.Join(got, " ") != want {
+		t.Errorf("List = %v\nesperava    %s", got, want)
 	}
 
-	// Total soma no Go: só as vigentes, com e sem cartão.
+	// Data nula também é cifrada: a coluna nunca fica NULL.
+	var nulls int
+	if err := pool.QueryRow(ctx,
+		`SELECT count(*) FROM expenses WHERE date_start_enc IS NULL OR date_end_enc IS NULL`).Scan(&nulls); err != nil || nulls != 0 {
+		t.Errorf("linhas com data cifrada NULL = %d, %v", nulls, err)
+	}
+
+	// Total soma no Go: só as vigentes (o curso de 2020 fica fora), com e sem cartão.
 	if total, err := svc.Total(ctx, 1, false); err != nil || total != 230000 {
 		t.Errorf("Total com cartão = %d, %v; esperava 230000", total, err)
 	}
@@ -148,7 +169,7 @@ func TestMigrationEncryptsLegacyRows(t *testing.T) {
 	}
 
 	// Subir de novo (restart do container) não refaz nada.
-	if err := database.Migrate(pool, legacyRows(pool), EncryptPlaintextHook(pool, keys)); err != nil {
+	if err := database.Migrate(pool, allHooks(pool, keys, legacyRows(pool))...); err != nil {
 		t.Fatalf("segundo Migrate: %v", err)
 	}
 	var count int
@@ -174,11 +195,60 @@ func TestMigrationWithoutHookKeepsData(t *testing.T) {
 	}
 }
 
+// Só com o hook de nome e valor, a 0006 falha e as datas em claro continuam lá.
+func TestMigrationWithoutDatesHookKeepsDates(t *testing.T) {
+	pool := freshDB(t)
+	keys := testKeys(t)
+	err := database.Migrate(pool, legacyRows(pool), EncryptPlaintextHook(pool, keys))
+	if err == nil || !strings.Contains(err.Error(), "date_start_enc") {
+		t.Fatalf("esperava falha na 0006 por causa de date_start_enc, veio: %v", err)
+	}
+	var start time.Time
+	if err := pool.QueryRow(context.Background(),
+		`SELECT date_start FROM expenses WHERE id = 3`).Scan(&start); err != nil || start.Year() != 2020 {
+		t.Errorf("data em claro depois da falha: %v, %v", start, err)
+	}
+}
+
+// O caminho do servidor no dia do deploy das datas: banco na versão 4, com nome e
+// valor já cifrados e datas em claro. Sobe direto pra 6 cifrando só as datas.
+func TestMigrationFromVersion4(t *testing.T) {
+	pool := freshDB(t)
+	keys := testKeys(t)
+	ctx := context.Background()
+
+	atV4 := database.Hook{After: 4, Run: func(ctx context.Context) error {
+		if _, err := pool.Exec(ctx, `INSERT INTO users (name, email, password) VALUES ('A','a@x','h')`); err != nil {
+			return err
+		}
+		s, err := (&Repository{keys: keys}).seal(Expense{UserID: 1, Name: "Luz", ValueCents: 12000})
+		if err != nil {
+			return err
+		}
+		_, err = pool.Exec(ctx,
+			`INSERT INTO expenses (user_id, name_enc, value_enc, date_start, date_end) VALUES (1, $1, $2, '2026-01-01', NULL)`,
+			s.name, s.value)
+		return err
+	}}
+	hooks := MigrationHooks(pool, keys) // [após 3, após 5]
+	if err := database.Migrate(pool, hooks[0], atV4, hooks[1]); err != nil {
+		t.Fatal(err)
+	}
+
+	e, err := NewRepository(pool, keys).GetByID(ctx, 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Name != "Luz" || e.ValueCents != 12000 || fmtDate(e.DateStart) != "2026-01-01" || e.DateEnd != nil {
+		t.Errorf("depois da migração: %+v", e)
+	}
+}
+
 func TestCRUDRoundTripAndOwnerBinding(t *testing.T) {
 	pool := freshDB(t)
 	keys := testKeys(t)
 	ctx := context.Background()
-	if err := database.Migrate(pool, EncryptPlaintextHook(pool, keys)); err != nil {
+	if err := database.Migrate(pool, MigrationHooks(pool, keys)...); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO users (name, email, password) VALUES ('A','a@x','h'), ('B','b@x','h')`); err != nil {
@@ -195,9 +265,31 @@ func TestCRUDRoundTripAndOwnerBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	updated, err := repo.Update(ctx, Expense{ID: idA, UserID: 1, Name: "Mercado do mês", ValueCents: 60000, Type: TypeExit})
-	if err != nil || updated.Name != "Mercado do mês" || updated.ValueCents != 60000 {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 6, 30, 0, 0, 0, 0, time.UTC)
+	updated, err := repo.Update(ctx, Expense{ID: idA, UserID: 1, Name: "Mercado do mês", ValueCents: 60000,
+		DateStart: &start, DateEnd: &end, Type: TypeExit})
+	if err != nil || updated.Name != "Mercado do mês" || updated.ValueCents != 60000 ||
+		fmtDate(updated.DateStart) != "2026-01-01" || fmtDate(updated.DateEnd) != "2026-06-30" {
 		t.Fatalf("Update = %+v, %v", updated, err)
+	}
+
+	// Filtro de vigência, agora no Go: dentro e fora do intervalo.
+	for at, want := range map[string]int{"2026-03-15": 1, "2026-07-01": 0, "2025-12-31": 0} {
+		day, _ := time.Parse("2006-01-02", at)
+		list, err := repo.List(ctx, 1, &day)
+		if err != nil || len(list) != want {
+			t.Errorf("List vigentes em %s = %d despesas, %v; esperava %d", at, len(list), err, want)
+		}
+	}
+
+	// Data cifrada de A copiada pra B também não abre.
+	if _, err := pool.Exec(ctx,
+		`UPDATE expenses SET date_end_enc = (SELECT date_end_enc FROM expenses WHERE id = $1) WHERE id = $2`, idA, idB); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.GetByID(ctx, 2, idB); !errors.Is(err, fieldcrypt.ErrCorrupt) {
+		t.Errorf("GetByID com data de outro dono: err = %v, esperava ErrCorrupt", err)
 	}
 
 	// Blob da despesa de A copiado pra despesa de B: o AAD (dono) não bate e a

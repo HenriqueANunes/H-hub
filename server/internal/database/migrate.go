@@ -36,8 +36,9 @@ type Hook struct {
 // subindo juntas não aplicam a mesma migration duas vezes. O hook roda fora desse
 // lock — quem o escreve trava as linhas que mexe (ver expenses.EncryptPlaintextRows).
 //
-// Sem os hooks, um banco com despesas antigas não passa da 0004 (ela falha em vez
-// de perder dado) — por isso o main sempre os passa.
+// Sem os hooks, um banco com despesas antigas não passa da 0004 nem da 0006 (elas
+// falham em vez de perder dado) — por isso o main sempre passa
+// expenses.MigrationHooks.
 func Migrate(pool *pgxpool.Pool, hooks ...Hook) error {
 	source, err := iofs.New(migrationFiles, "migrations")
 	if err != nil {

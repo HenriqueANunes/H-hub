@@ -13,7 +13,7 @@ invite_cli.go                 subcomando `hhub invite` (gerar/listar/revogar con
 internal/auth/                cadastro (com convite), login, JWT, middleware
 internal/invites/             códigos de convite: geração, hash, repositório
 internal/ratelimit/           limite por IP nas rotas públicas
-internal/expenses/            CRUD do Financeiro (nome e valor cifrados no banco)
+internal/expenses/            CRUD do Financeiro (nome, valor e datas cifrados no banco)
 internal/fieldcrypt/          AES-256-GCM dos campos sensíveis, com rotação de chave
 internal/database/            pool pgx, migrations embutidas
 ```
@@ -75,8 +75,9 @@ no startup, então subir o container já basta para migrar o banco.
 
 Transformação que o SQL não faz sozinho (como cifrar com uma chave que só a API
 conhece) entra como `database.Hook`: o `Migrate` para na versão do hook, roda o Go e
-segue. É o caso da 0003 → 0004, com `expenses.EncryptPlaintextHook` no meio. A `0004`
-não tem volta pelo SQL — reverter é restaurar o backup.
+segue. É o caso da 0003 → 0004 (nome e valor) e da 0005 → 0006 (datas), com os hooks de
+`expenses.MigrationHooks` no meio. A `0004` e a `0006` não têm volta pelo SQL —
+reverter é restaurar o backup.
 
 Cada mudança de schema é um arquivo novo — **nunca editar os antigos**, senão o
 banco que já rodou aquela versão fica dessincronizado sem ninguém perceber.

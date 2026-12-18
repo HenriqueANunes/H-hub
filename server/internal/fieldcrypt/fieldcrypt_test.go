@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 )
 
 func newKey(t *testing.T) string {
@@ -132,5 +133,38 @@ func TestParseKeysErrors(t *testing.T) {
 		if _, err := ParseKeys(spec); err == nil {
 			t.Errorf("ParseKeys(%q) aceitou", spec)
 		}
+	}
+}
+
+func TestDates(t *testing.T) {
+	k := mustParse(t, "1:"+newKey(t))
+	aad := AAD("expenses.date_start", 5)
+
+	// Hora e fuso não importam: vale o dia do calendário, como na coluna date.
+	in := time.Date(2026, 12, 18, 23, 30, 0, 0, time.FixedZone("BRT", -3*3600))
+	blob, err := k.SealDate(&in, aad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := k.OpenDate(blob, aad)
+	if err != nil || got == nil || !got.Equal(time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("OpenDate = %v, %v", got, err)
+	}
+
+	// Data nula volta nula, mas é cifrada do mesmo jeito (não fica NULL no banco).
+	blobNil, err := k.SealDate(nil, aad)
+	if err != nil || len(blobNil) == 0 {
+		t.Fatalf("SealDate(nil) = %x, %v", blobNil, err)
+	}
+	if got, err := k.OpenDate(blobNil, aad); err != nil || got != nil {
+		t.Errorf("OpenDate(nil) = %v, %v", got, err)
+	}
+	if len(blobNil) != len(blob) {
+		t.Errorf("data nula tem %d bytes cifrada e data preenchida %d: o tamanho entrega quem tem data",
+			len(blobNil), len(blob))
+	}
+
+	if _, err := k.OpenDate(blobNil, AAD("expenses.date_end", 5)); !errors.Is(err, ErrCorrupt) {
+		t.Errorf("data com aad de outra coluna: err = %v", err)
 	}
 }

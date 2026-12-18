@@ -43,7 +43,7 @@ func main() {
 		log.Fatal("JWT_SECRET environment variable not set")
 	}
 
-	// Chave(s) que cifram nome e valor das despesas no banco. Perder a chave é
+	// Chave(s) que cifram nome, valor e datas das despesas no banco. Perder a chave é
 	// perder esses dados: a cópia fica no Vaultwarden. Formato em fieldcrypt.ParseKeys.
 	dataKeys, err := fieldcrypt.ParseKeys(os.Getenv("DATA_KEYS"))
 	if err != nil {
@@ -59,7 +59,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	if err := database.Migrate(pool, expenses.EncryptPlaintextHook(pool, dataKeys)); err != nil {
+	if err := database.Migrate(pool, expenses.MigrationHooks(pool, dataKeys)...); err != nil {
 		log.Fatal("Error running migrations: ", err)
 	}
 

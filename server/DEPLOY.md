@@ -43,7 +43,7 @@ JWT_SECRET=<segredo>
 DATA_KEYS=1:<chave em base64>
 ```
 
-`DATA_KEYS` é a chave que cifra nome e valor das despesas no banco — ver
+`DATA_KEYS` é a chave que cifra nome, valor e datas das despesas no banco — ver
 [Chave de dados](#chave-de-dados).
 
 ⚠️ O host é **`postgres`** (nome do serviço na rede Docker), não o IP do Tailscale
@@ -134,7 +134,7 @@ O workflow (`.github/workflows/deploy-api.yml`) só dispara em push que toque em
 
 ### Chave de dados
 
-Nome e valor das despesas ficam cifrados no banco (AES-256-GCM, pacote
+Nome, valor e datas das despesas ficam cifrados no banco (AES-256-GCM, pacote
 `internal/fieldcrypt`); a chave vem de `DATA_KEYS` no `.env`. Sem ela a API não sobe.
 
 ⚠️ **Perder a chave é perder esses dados** — nem o dump do banco os traz de volta. A

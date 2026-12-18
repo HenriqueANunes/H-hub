@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -154,6 +155,39 @@ func (k *Keyring) OpenInt64(blob, aad []byte) (int64, error) {
 		return 0, ErrCorrupt
 	}
 	return int64(binary.BigEndian.Uint64(plain)), nil
+}
+
+const dateLayout = "2006-01-02"
+
+// nullDate ocupa os mesmos 10 bytes de uma data, pra que o tamanho do blob não
+// entregue quais despesas têm data (GCM não esconde tamanho).
+const nullDate = "----------"
+
+// SealDate cifra uma data (só ano-mês-dia, como a coluna `date` do Postgres).
+// Data nula também vira blob, do mesmo tamanho — o banco não revela nem quais
+// despesas têm data.
+func (k *Keyring) SealDate(d *time.Time, aad []byte) ([]byte, error) {
+	if d == nil {
+		return k.Seal([]byte(nullDate), aad)
+	}
+	return k.Seal([]byte(d.Format(dateLayout)), aad)
+}
+
+// OpenDate devolve a data à meia-noite UTC (o mesmo que o pgx dava ao ler a
+// coluna `date`), ou nil se foi cifrada nula.
+func (k *Keyring) OpenDate(blob, aad []byte) (*time.Time, error) {
+	plain, err := k.Open(blob, aad)
+	if err != nil {
+		return nil, err
+	}
+	if string(plain) == nullDate {
+		return nil, nil
+	}
+	d, err := time.Parse(dateLayout, string(plain))
+	if err != nil {
+		return nil, ErrCorrupt
+	}
+	return &d, nil
 }
 
 // AAD monta os dados associados de um campo: tabela.coluna + dono. Ex.:
