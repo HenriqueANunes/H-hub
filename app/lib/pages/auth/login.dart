@@ -317,12 +317,12 @@ class _BrandPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Spacing.xxl),
-          Wrap(
+          // Só o que existe de verdade: módulo novo entra aqui quando estiver pronto.
+          const Wrap(
             spacing: Spacing.sm,
             runSpacing: Spacing.sm,
             children: [
               _ModuleChip(icon: Icons.account_balance_wallet_rounded, label: 'Finanças', active: true),
-              for (final m in soonModules.take(3)) _ModuleChip(icon: m.icon, label: m.name),
             ],
           ),
           const Spacer(),

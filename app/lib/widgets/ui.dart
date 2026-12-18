@@ -24,22 +24,6 @@ extension ThemeShortcuts on BuildContext {
   }
 }
 
-/// Módulos que ainda vão entrar no hub. Aparecem como "Em breve".
-class SoonModule {
-  const SoonModule(this.icon, this.name, this.description);
-  final IconData icon;
-  final String name;
-  final String description;
-}
-
-const soonModules = [
-  SoonModule(Icons.checklist_rounded, 'Tarefas', 'Listas e lembretes'),
-  SoonModule(Icons.favorite_border_rounded, 'Saúde', 'Treinos e hábitos'),
-  SoonModule(Icons.menu_book_rounded, 'Leituras', 'Livros e anotações'),
-  SoonModule(Icons.cottage_outlined, 'Casa', 'Contas e manutenção'),
-  SoonModule(Icons.flight_rounded, 'Viagens', 'Roteiros e gastos'),
-];
-
 /// O quadradinho "H" da marca.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 32});

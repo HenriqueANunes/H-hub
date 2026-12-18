@@ -7,7 +7,7 @@ import 'package:my_platform/services/expense_service.dart';
 import 'package:my_platform/themes/tokens.dart';
 import 'package:my_platform/widgets/ui.dart';
 
-/// Início do hub: saudação, o módulo de Finanças em destaque e os que vêm aí.
+/// Início do hub: saudação e o módulo de Finanças em destaque.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.userName, required this.onOpenFinance});
 
@@ -54,27 +54,6 @@ class _HomePageState extends State<HomePage> {
             expenses: _expenses,
             onOpen: widget.onOpenFinance,
             onRetry: () => setState(() => _expenses = ExpenseService().getAllExpenses()),
-          ),
-          SizedBox(height: isMobile ? Spacing.xl : Spacing.xxl),
-          Text('EM BREVE', style: context.text.labelSmall?.copyWith(color: context.hhub.textMuted)),
-          const SizedBox(height: Spacing.sm),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 900
-                  ? 3
-                  : constraints.maxWidth >= 520
-                      ? 2
-                      : 1;
-              final width = (constraints.maxWidth - Spacing.md * (columns - 1)) / columns;
-              return Wrap(
-                spacing: Spacing.md,
-                runSpacing: isMobile ? Spacing.sm : Spacing.md,
-                children: [
-                  for (final module in soonModules)
-                    SizedBox(width: width, child: _SoonCard(module: module, compact: isMobile)),
-                ],
-              );
-            },
           ),
         ],
       ),
@@ -230,48 +209,6 @@ class _Stat extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SoonCard extends StatelessWidget {
-  const _SoonCard({required this.module, required this.compact});
-  final SoonModule module;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = context.hhub.textMuted;
-    return SurfaceCard(
-      padding: EdgeInsets.all(compact ? Spacing.md : Spacing.lg),
-      child: Row(
-        children: [
-          IconTile(
-            icon: module.icon,
-            size: 40,
-            background: context.colors.surfaceContainerHighest,
-            foreground: muted,
-          ),
-          const SizedBox(width: Spacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  module.name,
-                  style: context.text.titleMedium?.copyWith(color: context.colors.onSurfaceVariant),
-                ),
-                Text(module.description, style: context.text.bodySmall?.copyWith(color: muted)),
-              ],
-            ),
-          ),
-          Pill(
-            label: 'Em breve',
-            foreground: context.hhub.onNeutralBadge,
-            background: context.hhub.neutralBadge,
-          ),
-        ],
-      ),
     );
   }
 }

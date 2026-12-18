@@ -146,7 +146,7 @@ class _HubShellState extends State<HubShell> {
   }
 }
 
-/// Menu lateral do desktop: módulos, "Em breve" e a conta no rodapé.
+/// Menu lateral do desktop: módulos e a conta no rodapé.
 class _Sidebar extends StatelessWidget {
   const _Sidebar({required this.section, required this.userName, required this.onSelect});
 
@@ -157,7 +157,6 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
-    final muted = context.hhub.textMuted;
 
     return Container(
       width: Breakpoints.sidebarWidth,
@@ -192,15 +191,6 @@ class _Sidebar extends StatelessWidget {
             selected: section == HubSection.finance,
             onTap: () => onSelect(HubSection.finance),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Spacing.sm, Spacing.lg, Spacing.sm, Spacing.xs),
-            child: Text(
-              'EM BREVE',
-              style: context.text.labelSmall?.copyWith(color: muted),
-            ),
-          ),
-          for (final module in soonModules)
-            _NavItem(icon: module.icon, label: module.name, selected: false),
           const Spacer(),
           const Divider(),
           Padding(
@@ -238,24 +228,17 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({required this.icon, required this.label, required this.selected, this.onTap});
+  const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap});
 
   final IconData icon;
   final String label;
   final bool selected;
-
-  /// Sem `onTap` o item fica apagado (módulo "Em breve").
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
-    final enabled = onTap != null;
-    final color = selected
-        ? cs.primary
-        : enabled
-            ? cs.onSurfaceVariant
-            : context.hhub.textMuted;
+    final color = selected ? cs.primary : cs.onSurfaceVariant;
 
     return Semantics(
       selected: selected,

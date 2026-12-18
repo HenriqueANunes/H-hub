@@ -133,7 +133,7 @@ class HhubColors extends ThemeExtension<HhubColors> {
     required this.onNeutralBadge,
   });
 
-  /// Texto terciário (legendas apagadas, "Em breve").
+  /// Texto terciário (legendas apagadas).
   final Color textMuted;
 
   /// Valor positivo, confirmação de sucesso.
