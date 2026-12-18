@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sem isso o APK release não acessa a rede (o debug ganha a permissão de graça). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="my_platform"
+        android:label="H-hub"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

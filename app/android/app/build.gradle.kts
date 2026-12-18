@@ -30,11 +30,30 @@ android {
         versionName = flutter.versionName
     }
 
+    // Chave de release vem por variável de ambiente (no CI, dos secrets do GitHub). Ela
+    // precisa ser sempre a mesma: o Android só instala uma versão nova por cima da antiga
+    // se as duas tiverem a mesma assinatura — com a chave de debug de cada runner, todo
+    // APK novo exigiria desinstalar o anterior (e perder o login salvo).
+    // Sem as variáveis (build local), cai na chave de debug.
+    val releaseKeystore = System.getenv("ANDROID_KEYSTORE_PATH")
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                // PKCS12 usa a mesma senha pro arquivo e pra chave.
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(
+                if (releaseKeystore != null) "release" else "debug"
+            )
         }
     }
 }

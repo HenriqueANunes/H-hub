@@ -7,7 +7,7 @@ Monorepo com front e back no mesmo repositório.
 
 | Pasta   | O que é                                                        |
 |---------|----------------------------------------------------------------|
-| `app/`    | Front — app **Flutter**: **web** e Linux desktop hoje; Android e Windows previstos. |
+| `app/`    | Front — app **Flutter**: **web**, Android e Linux desktop hoje; Windows previsto. |
 | `server/` | Back — API **Go** + **PostgreSQL** (instância compartilhada do homelab, banco `h_hub`). |
 
 ## Estado
@@ -17,6 +17,9 @@ Monorepo com front e back no mesmo repositório.
   pelo Tailscale (`100.80.9.52:8090`) — ver [`server/DEPLOY.md`](server/DEPLOY.md).
 - **`app/`** — migrado do SQLite local para a API: login com token e CRUD por HTTP.
   Sem cache offline — o app não abre sem o servidor no ar.
+- **Android** — APK gerado a cada push em `app/` e publicado nas
+  [Releases](https://github.com/HenriqueANunes/H-hub/releases) (`release-apk.yml`), apontando pra
+  API pública. Assinado com chave de release fixa — ver "`app/` — Android".
 - **web** — **pública** em `https://hub.hserver.dev.br` desde 18/12/2026 (Cloudflare Tunnel;
   cadastro só por convite), e pelo Tailscale em `http://100.80.9.52:8091`. Deploy contínuo. Um nginx serve os estáticos do Flutter **e**
   faz proxy da API na mesma origem — ver [`server/DEPLOY.md`](server/DEPLOY.md).
@@ -120,6 +123,25 @@ O `API_UPSTREAM` aponta pro gateway (o host) porque a bridge do Docker do deskto
 roteia pro IP do Tailscale — mirar em `100.80.9.52:8090` daqui dá `no route to host`. No
 servidor o valor é `http://h-hub-api:8080`, definido no `app/docker-compose.yml`.
 
+### `app/` — Android
+
+O APK oficial sai do CI (`.github/workflows/release-apk.yml`), num runner hospedado do
+GitHub — o self-hosted do homelab não tem toolchain Android. Cada build vira uma release
+`apk-<n>`, e `<n>` (o `run_number`) é o `versionCode`, então a versão nova instala por
+cima da anterior sem perder o login.
+
+A assinatura vem de três secrets do repositório: `ANDROID_KEYSTORE_B64` (o `.p12` em
+base64), `ANDROID_KEYSTORE_PASSWORD` e `ANDROID_KEY_ALIAS`. **A chave não pode mudar
+nunca**: com outra assinatura o Android recusa a atualização e obriga a desinstalar.
+Cópia do `.p12` e da senha no Vaultwarden.
+
+Build local (cai na chave de debug se as variáveis `ANDROID_KEYSTORE_*` não existirem;
+precisa de Android SDK e JDK 21):
+
+```bash
+cd app && flutter build apk --release --dart-define=API_BASE_URL=https://hub.hserver.dev.br
+```
+
 ## Roadmap
 
 1. ✅ **API + Postgres** — CRUD do Financeiro em Go.
@@ -127,8 +149,8 @@ servidor o valor é `http://h-hub-api:8080`, definido no `app/docker-compose.yml
 3. ✅ **Deploy** — containers da API e do front no servidor do homelab + CI (GitHub Actions).
 4. ⏭️ **E2EE** nos campos sensíveis — chave derivada da senha, decifra no Flutter.
 
-Pendências conhecidas: Android (falta `INTERNET` no manifest e token em
-`flutter_secure_storage`) e cache offline. TLS, rate limit e cadastro por convite foram
+Pendências conhecidas: Android guardar o token em `flutter_secure_storage` (hoje é
+`shared_preferences`) e cache offline. TLS, rate limit e cadastro por convite foram
 resolvidos antes de publicar (2026-12-18). CORS saiu da lista: virou desnecessário pela
 escolha de same-origin, não por código.
 
